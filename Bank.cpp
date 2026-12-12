@@ -1,490 +1,1532 @@
+/*
+CopyRight ProgrammingAdvices.com
+Mohammed Abu-Hadhoud
+*/
+
 #include <iostream>
 #include <fstream>
 #include <string>
-#include <unordered_map>
 #include <vector>
 #include <iomanip>
 
 using namespace std;
 
+struct stUser
+{
+    string UserName;
+    string Password;
+    int Permissions;
+    bool MarkForDelete = false;
+};
+
+enum enTransactionsMenueOptions { eDeposit = 1, eWithdraw = 2, eShowTotalBalance = 3, eShowMainMenue = 4 };
+
+enum enManageUsersMenueOptions {
+    eListUsers = 1, eAddNewUser = 2, eDeleteUser = 3,
+    eUpdateUser = 4, eFindUser = 5, eMainMenue = 6
+};
+
+enum enMainMenueOptions {
+    eListClients = 1, eAddNewClient = 2, eDeleteClient = 3,
+    eUpdateClient = 4, eFindClient = 5, eShowTransactionsMenue = 6,
+    eManageUsers = 7, eExit = 8
+};
+
+enum enMainMenuePermissions {
+    eAll = -1, pListClients = 1, pAddNewClient = 2, pDeleteClient = 4,
+    pUpdateClients = 8, pFindClient = 16, pTranactions = 32, pManageUsers = 64
+};
+
 const string ClientsFileName = "Clients.txt";
+const string UsersFileName = "Users.txt";
 
-// خيارات القائمة الرئيسية
-enum enMainMenuOptions {
-    eListClients = 1,
-    eAddNewClient = 2,
-    eDeleteClient = 3,
-    eUpdateClient = 4,
-    eFindClient = 5,
-    eTransactions = 6,
-    eExit = 7
-};
+stUser CurrentUser;
 
-// خيارات قائمة المعاملات (Transactions)
-enum enTransactionsMenuOptions {
-    eDeposit = 1,
-    eWithdraw = 2,
-    eShowTotalBalances = 3,
-    eShowMainMenu = 4
-};
 
-struct stClient {
+void ShowMainMenue();
+void ShowTransactionsMenue();
+void ShowManageUsersMenue();
+bool CheckAccessPermission(enMainMenuePermissions Permission);
+void Login();
+
+
+struct sClient
+{
     string AccountNumber;
     string PinCode;
     string Name;
     string Phone;
-    double AccountBalance = 0.0;
+    double AccountBalance;
+    bool MarkForDelete = false;
 };
 
-// إعلان مسبق للدوال الرئيسية
-void ShowMainMenu(unordered_map<string, stClient>& mapClients);
-void ShowTransactionsMenu(unordered_map<string, stClient>& mapClients);
+vector<string> SplitString(string S1, string Delim)
+{
 
-// تقسيم السطر النصي
-vector<string> SplitString(string S1, string Delim) {
     vector<string> vString;
-    size_t pos = 0;
-    string sWord;
-    while ((pos = S1.find(Delim)) != string::npos) {
-        sWord = S1.substr(0, pos);
-        if (sWord != "") vString.push_back(sWord);
-        S1.erase(0, pos + Delim.length());
+
+    short pos = 0;
+    string sWord; // define a string variable  
+
+    // use find() function to get the position of the delimiters  
+    while ((pos = S1.find(Delim)) != std::string::npos)
+    {
+        sWord = S1.substr(0, pos); // store the word   
+        if (sWord != "")
+        {
+            vString.push_back(sWord);
+        }
+
+        S1.erase(0, pos + Delim.length());  /* erase() until positon and move to next word. */
     }
-    if (S1 != "") vString.push_back(S1);
+
+    if (S1 != "")
+    {
+        vString.push_back(S1); // it adds last word of the string.
+    }
+
     return vString;
+
 }
 
-// تحويل السطر إلى هيكل بيانات
-stClient ConvertLineToRecord(string Line, string Seperator = "#//#") {
-    stClient Client;
-    vector<string> vData = SplitString(Line, Seperator);
-    if (vData.size() >= 5) {
-        Client.AccountNumber = vData[0];
-        Client.PinCode = vData[1];
-        Client.Name = vData[2];
-        Client.Phone = vData[3];
-        Client.AccountBalance = stod(vData[4]);
-    }
+stUser ConvertUserLinetoRecord(string Line, string Seperator = "#//#")
+{
+
+    stUser User;
+    vector<string> vUserData;
+
+    vUserData = SplitString(Line, Seperator);
+
+    User.UserName = vUserData[0];
+    User.Password = vUserData[1];
+    User.Permissions = stoi(vUserData[2]);
+
+    return User;
+
+}
+
+sClient ConvertLinetoRecord(string Line, string Seperator = "#//#")
+{
+
+    sClient Client;
+    vector<string> vClientData;
+
+    vClientData = SplitString(Line, Seperator);
+
+    Client.AccountNumber = vClientData[0];
+    Client.PinCode = vClientData[1];
+    Client.Name = vClientData[2];
+    Client.Phone = vClientData[3];
+    Client.AccountBalance = stod(vClientData[4]);//cast string to double
+
+
     return Client;
+
 }
 
-// تحويل الهيكل إلى سطر نصي
-string ConvertRecordToLine(const stClient& Client, string Seperator = "#//#") {
-    return Client.AccountNumber + Seperator +
-           Client.PinCode + Seperator +
-           Client.Name + Seperator +
-           Client.Phone + Seperator +
-           to_string(Client.AccountBalance);
+stUser ConvertUserLinetoRecord2(string Line, string Seperator = "#//#")
+{
+    stUser User;
+    vector<string> vUserData;
+
+    vUserData = SplitString(Line, Seperator);
+
+    User.UserName = vUserData[0];
+    User.Password = vUserData[1];
+    User.Permissions = stoi(vUserData[2]);
+
+    return User;
+
 }
 
-// تحميل البيانات إلى الذاكرة بتعقيد O(N) مرة واحدة عند التشغيل
-unordered_map<string, stClient> LoadClientsDataFromFile(string FileName) {
-    unordered_map<string, stClient> mapClients;
-    ifstream MyFile(FileName);
-    if (MyFile.is_open()) {
+string ConvertRecordToLine(sClient Client, string Seperator = "#//#")
+{
+
+    string stClientRecord = "";
+
+    stClientRecord += Client.AccountNumber + Seperator;
+    stClientRecord += Client.PinCode + Seperator;
+    stClientRecord += Client.Name + Seperator;
+    stClientRecord += Client.Phone + Seperator;
+    stClientRecord += to_string(Client.AccountBalance);
+
+    return stClientRecord;
+
+}
+
+string ConvertUserRecordToLine(stUser User, string Seperator = "#//#")
+{
+
+    string stClientRecord = "";
+
+    stClientRecord += User.UserName + Seperator;
+    stClientRecord += User.Password + Seperator;
+    stClientRecord += to_string(User.Permissions);
+
+    return stClientRecord;
+
+}
+
+bool ClientExistsByAccountNumber(string AccountNumber, string FileName)
+{
+
+    vector <sClient> vClients;
+
+    fstream MyFile;
+    MyFile.open(FileName, ios::in);//read Mode
+
+    if (MyFile.is_open())
+    {
+
         string Line;
-        while (getline(MyFile, Line)) {
-            if (!Line.empty()) {
-                stClient Client = ConvertLineToRecord(Line);
-                mapClients[Client.AccountNumber] = Client;
+        sClient Client;
+
+        while (getline(MyFile, Line))
+        {
+
+            Client = ConvertLinetoRecord(Line);
+            if (Client.AccountNumber == AccountNumber)
+            {
+                MyFile.close();
+                return true;
             }
+
+
+            vClients.push_back(Client);
         }
+
         MyFile.close();
+
     }
-    return mapClients;
+
+    return false;
+
+
 }
 
-// حفظ البيانات إلى الملف
-void SaveClientsDataToFile(string FileName, const unordered_map<string, stClient>& mapClients) {
-    ofstream MyFile(FileName, ios::out);
-    if (MyFile.is_open()) {
-        for (const auto& pair : mapClients) {
-            MyFile << ConvertRecordToLine(pair.second) << "\n";
+bool UserExistsByUsername(string Username, string FileName)
+{
+
+
+    fstream MyFile;
+    MyFile.open(FileName, ios::in);//read Mode
+
+    if (MyFile.is_open())
+    {
+
+        string Line;
+        stUser User;
+
+        while (getline(MyFile, Line))
+        {
+
+            User = ConvertUserLinetoRecord(Line);
+            if (User.UserName == Username)
+            {
+                MyFile.close();
+                return true;
+            }
+
         }
+
         MyFile.close();
+
     }
+
+    return false;
+
+
 }
 
-void PrintClientRecordLine(const stClient& Client) {
-    cout << "| " << setw(15) << left << Client.AccountNumber
-         << "| " << setw(10) << left << Client.PinCode
-         << "| " << setw(30) << left << Client.Name
-         << "| " << setw(15) << left << Client.Phone
-         << "| " << setw(12) << left << Client.AccountBalance;
-}
+sClient ReadNewClient()
+{
+    sClient Client;
 
-void PrintClientCard(const stClient& Client) {
-    cout << "\n-----------------------------------\n";
-    cout << "Account Number  : " << Client.AccountNumber << "\n";
-    cout << "Pin Code        : " << Client.PinCode << "\n";
-    cout << "Name            : " << Client.Name << "\n";
-    cout << "Phone           : " << Client.Phone << "\n";
-    cout << "Account Balance : " << Client.AccountBalance << "\n";
-    cout << "-----------------------------------\n";
-}
+    cout << "Enter Account Number? ";
 
-// 1. إظهار القائمة
-void ShowAllClientsScreen(const unordered_map<string, stClient>& mapClients) {
-    cout << "\n\t\t\t\tClient List (" << mapClients.size() << ") Client(s).";
-    cout << "\n_____________________________________________________________________________________________\n\n";
-    cout << "| " << left << setw(15) << "Account Number"
-         << "| " << left << setw(10) << "Pin Code"
-         << "| " << left << setw(30) << "Client Name"
-         << "| " << left << setw(15) << "Phone"
-         << "| " << left << setw(12) << "Balance";
-    cout << "\n_____________________________________________________________________________________________\n\n";
+    // Usage of std::ws will extract allthe whitespace character
+    getline(cin >> ws, Client.AccountNumber);
 
-    if (mapClients.empty()) {
-        cout << "\t\t\tNo Clients Available In the System!\n";
-    } else {
-        for (const auto& pair : mapClients) {
-            PrintClientRecordLine(pair.second);
-            cout << "\n";
-        }
-    }
-    cout << "_____________________________________________________________________________________________\n";
-}
-
-// 2. إضافة عميل جديد
-void ShowAddNewClientsScreen(unordered_map<string, stClient>& mapClients) {
-    cout << "\n-----------------------------------\n";
-    cout << "\tAdd New Clients Screen\n";
-    cout << "-----------------------------------\n";
-
-    char AddMore = 'Y';
-    do {
-        stClient Client;
-        cout << "Enter Account Number? ";
+    while (ClientExistsByAccountNumber(Client.AccountNumber, ClientsFileName))
+    {
+        cout << "\nClient with [" << Client.AccountNumber << "] already exists, Enter another Account Number? ";
         getline(cin >> ws, Client.AccountNumber);
+    }
 
-        while (mapClients.find(Client.AccountNumber) != mapClients.end()) {
-            cout << "\nClient with [" << Client.AccountNumber << "] already exists, Enter another Account Number? ";
-            getline(cin >> ws, Client.AccountNumber);
+
+    cout << "Enter PinCode? ";
+    getline(cin, Client.PinCode);
+
+    cout << "Enter Name? ";
+    getline(cin, Client.Name);
+
+    cout << "Enter Phone? ";
+    getline(cin, Client.Phone);
+
+    cout << "Enter AccountBalance? ";
+    cin >> Client.AccountBalance;
+
+    return Client;
+
+}
+
+int ReadPermissionsToSet()
+{
+
+    int Permissions = 0;
+    char Answer = 'n';
+
+
+    cout << "\nDo you want to give full access? y/n? ";
+    cin >> Answer;
+    if (Answer == 'y' || Answer == 'Y')
+    {
+        return -1;
+    }
+
+    cout << "\nDo you want to give access to : \n ";
+
+    cout << "\nShow Client List? y/n? ";
+    cin >> Answer;
+    if (Answer == 'y' || Answer == 'Y')
+    {
+        
+
+        Permissions += enMainMenuePermissions::pListClients;
+    }
+
+
+    cout << "\nAdd New Client? y/n? ";
+    cin >> Answer;
+    if (Answer == 'y' || Answer == 'Y')
+    {
+        Permissions += enMainMenuePermissions::pAddNewClient;
+    }
+
+    cout << "\nDelete Client? y/n? ";
+    cin >> Answer;
+    if (Answer == 'y' || Answer == 'Y')
+    {
+        Permissions += enMainMenuePermissions::pDeleteClient;
+    }
+
+    cout << "\nUpdate Client? y/n? ";
+    cin >> Answer;
+    if (Answer == 'y' || Answer == 'Y')
+    {
+        Permissions += enMainMenuePermissions::pUpdateClients;
+    }
+
+    cout << "\nFind Client? y/n? ";
+    cin >> Answer;
+    if (Answer == 'y' || Answer == 'Y')
+    {
+        Permissions += enMainMenuePermissions::pFindClient;
+    }
+
+    cout << "\nTransactions? y/n? ";
+    cin >> Answer;
+    if (Answer == 'y' || Answer == 'Y')
+    {
+        Permissions += enMainMenuePermissions::pTranactions;
+    }
+
+    cout << "\nManage Users? y/n? ";
+    cin >> Answer;
+    if (Answer == 'y' || Answer == 'Y')
+    {
+        Permissions += enMainMenuePermissions::pManageUsers;
+    }
+
+
+    return Permissions;
+
+}
+
+stUser ReadNewUser()
+{
+    stUser User;
+
+    cout << "Enter Username? ";
+
+    // Usage of std::ws will extract allthe whitespace character
+    getline(cin >> ws, User.UserName);
+
+    while (UserExistsByUsername(User.UserName, UsersFileName))
+    {
+        cout << "\nUser with [" << User.UserName << "] already exists, Enter another Username? ";
+        getline(cin >> ws, User.UserName);
+    }
+
+    cout << "Enter Password? ";
+    getline(cin, User.Password);
+
+    User.Permissions = ReadPermissionsToSet();
+
+    return User;
+
+}
+
+vector <stUser> LoadUsersDataFromFile(string FileName)
+{
+
+    vector <stUser> vUsers;
+
+    fstream MyFile;
+    MyFile.open(FileName, ios::in);//read Mode
+
+    if (MyFile.is_open())
+    {
+
+        string Line;
+        stUser User;
+
+        while (getline(MyFile, Line))
+        {
+
+            User = ConvertUserLinetoRecord(Line);
+
+            vUsers.push_back(User);
         }
 
-        cout << "Enter PinCode? ";
-        getline(cin, Client.PinCode);
-        cout << "Enter Name? ";
-        getline(cin, Client.Name);
-        cout << "Enter Phone? ";
-        getline(cin, Client.Phone);
-        cout << "Enter AccountBalance? ";
-        cin >> Client.AccountBalance;
+        MyFile.close();
 
-        mapClients[Client.AccountNumber] = Client;
-        SaveClientsDataToFile(ClientsFileName, mapClients);
+    }
 
+    return vUsers;
+
+}
+
+vector <sClient> LoadCleintsDataFromFile(string FileName)
+{
+
+    vector <sClient> vClients;
+
+    fstream MyFile;
+    MyFile.open(FileName, ios::in);//read Mode
+
+    if (MyFile.is_open())
+    {
+
+        string Line;
+        sClient Client;
+
+        while (getline(MyFile, Line))
+        {
+
+            Client = ConvertLinetoRecord(Line);
+
+            vClients.push_back(Client);
+        }
+
+        MyFile.close();
+
+    }
+
+    return vClients;
+
+}
+
+void PrintClientRecordLine(sClient Client)
+{
+
+    cout << "| " << setw(15) << left << Client.AccountNumber;
+    cout << "| " << setw(10) << left << Client.PinCode;
+    cout << "| " << setw(40) << left << Client.Name;
+    cout << "| " << setw(12) << left << Client.Phone;
+    cout << "| " << setw(12) << left << Client.AccountBalance;
+
+}
+
+void PrintUserRecordLine(stUser User)
+{
+
+    cout << "| " << setw(15) << left << User.UserName;
+    cout << "| " << setw(10) << left << User.Password;
+    cout << "| " << setw(40) << left << User.Permissions;
+}
+
+void PrintClientRecordBalanceLine(sClient Client)
+{
+
+    cout << "| " << setw(15) << left << Client.AccountNumber;
+    cout << "| " << setw(40) << left << Client.Name;
+    cout << "| " << setw(12) << left << Client.AccountBalance;
+
+}
+
+void ShowAccessDeniedMessage()
+{
+    cout << "\n------------------------------------\n";
+    cout << "Access Denied, \nYou dont Have Permission To Do this,\nPlease Conact Your Admin.";
+    cout << "\n------------------------------------\n";
+}
+
+void ShowAllClientsScreen()
+{
+   
+    
+    if (!CheckAccessPermission(enMainMenuePermissions::pListClients))
+    {
+        ShowAccessDeniedMessage();
+        return;
+    }
+
+    vector <sClient> vClients = LoadCleintsDataFromFile(ClientsFileName);
+
+    cout << "\n\t\t\t\t\tClient List (" << vClients.size() << ") Client(s).";
+    cout << "\n_______________________________________________________";
+    cout << "_________________________________________\n" << endl;
+
+    cout << "| " << left << setw(15) << "Accout Number";
+    cout << "| " << left << setw(10) << "Pin Code";
+    cout << "| " << left << setw(40) << "Client Name";
+    cout << "| " << left << setw(12) << "Phone";
+    cout << "| " << left << setw(12) << "Balance";
+    cout << "\n_______________________________________________________";
+    cout << "_________________________________________\n" << endl;
+
+    if (vClients.size() == 0)
+        cout << "\t\t\t\tNo Clients Available In the System!";
+    else
+
+        for (sClient Client : vClients)
+        {
+
+            PrintClientRecordLine(Client);
+            cout << endl;
+        }
+
+    cout << "\n_______________________________________________________";
+    cout << "_________________________________________\n" << endl;
+
+}
+
+void ShowAllUsersScreen()
+{
+
+
+    vector <stUser> vUsers = LoadUsersDataFromFile(UsersFileName);
+
+    cout << "\n\t\t\t\t\tUsers List (" << vUsers.size() << ") User(s).";
+    cout << "\n_______________________________________________________";
+    cout << "_________________________________________\n" << endl;
+
+    cout << "| " << left << setw(15) << "User Name";
+    cout << "| " << left << setw(10) << "Password";
+    cout << "| " << left << setw(40) << "Permissions";
+    cout << "\n_______________________________________________________";
+    cout << "_________________________________________\n" << endl;
+
+    if (vUsers.size() == 0)
+        cout << "\t\t\t\tNo Users Available In the System!";
+    else
+
+        for (stUser User : vUsers)
+        {
+
+            PrintUserRecordLine(User);
+            cout << endl;
+        }
+
+    cout << "\n_______________________________________________________";
+    cout << "_________________________________________\n" << endl;
+
+}
+
+void ShowTotalBalances()
+{
+
+    vector <sClient> vClients = LoadCleintsDataFromFile(ClientsFileName);
+
+    cout << "\n\t\t\t\t\tBalances List (" << vClients.size() << ") Client(s).";
+    cout << "\n_______________________________________________________";
+    cout << "_________________________________________\n" << endl;
+
+    cout << "| " << left << setw(15) << "Accout Number";
+    cout << "| " << left << setw(40) << "Client Name";
+    cout << "| " << left << setw(12) << "Balance";
+    cout << "\n_______________________________________________________";
+    cout << "_________________________________________\n" << endl;
+
+    double TotalBalances = 0;
+
+    if (vClients.size() == 0)
+        cout << "\t\t\t\tNo Clients Available In the System!";
+    else
+
+        for (sClient Client : vClients)
+        {
+
+            PrintClientRecordBalanceLine(Client);
+            TotalBalances += Client.AccountBalance;
+
+            cout << endl;
+        }
+
+    cout << "\n_______________________________________________________";
+    cout << "_________________________________________\n" << endl;
+    cout << "\t\t\t\t\t   Total Balances = " << TotalBalances;
+
+}
+
+void PrintClientCard(sClient Client)
+{
+    cout << "\nThe following are the client details:\n";
+    cout << "-----------------------------------";
+    cout << "\nAccout Number: " << Client.AccountNumber;
+    cout << "\nPin Code     : " << Client.PinCode;
+    cout << "\nName         : " << Client.Name;
+    cout << "\nPhone        : " << Client.Phone;
+    cout << "\nAccount Balance: " << Client.AccountBalance;
+    cout << "\n-----------------------------------\n";
+
+}
+
+void PrintUserCard(stUser User)
+{
+    cout << "\nThe following are the user details:\n";
+    cout << "-----------------------------------";
+    cout << "\nUsername    : " << User.UserName;
+    cout << "\nPassword    : " << User.Password;
+    cout << "\nPermissions : " << User.Permissions;
+    cout << "\n-----------------------------------\n";
+
+}
+
+bool FindClientByAccountNumber(string AccountNumber, vector <sClient> vClients, sClient& Client)
+{
+
+    for (sClient C : vClients)
+    {
+
+        if (C.AccountNumber == AccountNumber)
+        {
+            Client = C;
+            return true;
+        }
+
+    }
+    return false;
+
+}
+
+bool FindUserByUsername(string Username, vector <stUser> vUsers, stUser& User)
+{
+
+    for (stUser U : vUsers)
+    {
+
+        if (U.UserName == Username)
+        {
+            User = U;
+            return true;
+        }
+
+    }
+    return false;
+
+}
+
+bool FindUserByUsernameAndPassword(string Username, string Password, stUser& User)
+{
+
+    vector <stUser> vUsers = LoadUsersDataFromFile(UsersFileName);
+
+    for (stUser U : vUsers)
+    {
+
+        if (U.UserName == Username && U.Password == Password)
+        {
+            User = U;
+            return true;
+        }
+
+    }
+    return false;
+
+}
+
+sClient ChangeClientRecord(string AccountNumber)
+{
+    sClient Client;
+
+    Client.AccountNumber = AccountNumber;
+
+    cout << "\n\nEnter PinCode? ";
+    getline(cin >> ws, Client.PinCode);
+
+    cout << "Enter Name? ";
+    getline(cin, Client.Name);
+
+    cout << "Enter Phone? ";
+    getline(cin, Client.Phone);
+
+    cout << "Enter AccountBalance? ";
+    cin >> Client.AccountBalance;
+
+    return Client;
+
+}
+
+stUser ChangeUserRecord(string Username)
+{
+    stUser User;
+
+    User.UserName = Username;
+
+    cout << "\n\nEnter Password? ";
+    getline(cin >> ws, User.Password);
+
+    User.Permissions = ReadPermissionsToSet();
+
+    return User;
+
+}
+
+bool MarkClientForDeleteByAccountNumber(string AccountNumber, vector <sClient>& vClients)
+{
+    for (sClient& C : vClients)
+    {
+        if (C.AccountNumber == AccountNumber)
+        {
+            C.MarkForDelete = true;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool MarkUserForDeleteByUsername(string Username, vector <stUser>& vUsers)
+{
+    for (stUser& U : vUsers)
+    {
+        if (U.UserName == Username)
+        {
+            U.MarkForDelete = true;
+            return true;
+        }
+    }
+    return false;
+}
+
+vector <sClient> SaveCleintsDataToFile(string FileName, vector <sClient> vClients)
+{
+
+    fstream MyFile;
+    MyFile.open(FileName, ios::out);//overwrite
+
+    string DataLine;
+
+    if (MyFile.is_open())
+    {
+
+        for (sClient C : vClients)
+        {
+
+            if (C.MarkForDelete == false)
+            {
+                //we only write records that are not marked for delete.  
+                DataLine = ConvertRecordToLine(C);
+                MyFile << DataLine << endl;
+
+            }
+
+        }
+
+        MyFile.close();
+
+    }
+
+    return vClients;
+
+}
+
+vector <stUser> SaveUsersDataToFile(string FileName, vector <stUser> vUsers)
+{
+
+    fstream MyFile;
+    MyFile.open(FileName, ios::out);//overwrite
+
+    string DataLine;
+
+    if (MyFile.is_open())
+    {
+
+        for (stUser U : vUsers)
+        {
+
+            if (U.MarkForDelete == false)
+            {
+                //we only write records that are not marked for delete.  
+                DataLine = ConvertUserRecordToLine(U);
+                MyFile << DataLine << endl;
+
+            }
+
+        }
+
+        MyFile.close();
+
+    }
+
+    return vUsers;
+
+}
+
+void AddDataLineToFile(string FileName, string  stDataLine)
+{
+    fstream MyFile;
+    MyFile.open(FileName, ios::out | ios::app);
+
+    if (MyFile.is_open())
+    {
+
+        MyFile << stDataLine << endl;
+
+        MyFile.close();
+    }
+
+}
+
+void AddNewClient()
+{
+    sClient Client;
+    Client = ReadNewClient();
+    AddDataLineToFile(ClientsFileName, ConvertRecordToLine(Client));
+
+}
+
+void AddNewUser()
+{
+    stUser User;
+    User = ReadNewUser();
+    AddDataLineToFile(UsersFileName, ConvertUserRecordToLine(User));
+
+}
+
+void AddNewClients()
+{
+    char AddMore = 'Y';
+    do
+    {
+        //system("cls");
+        cout << "Adding New Client:\n\n";
+
+        AddNewClient();
         cout << "\nClient Added Successfully, do you want to add more clients? Y/N? ";
+
+
         cin >> AddMore;
+
     } while (toupper(AddMore) == 'Y');
+
 }
 
-// 3. حذف عميل
-void ShowDeleteClientScreen(unordered_map<string, stClient>& mapClients) {
-    cout << "\n-----------------------------------\n";
-    cout << "\tDelete Client Screen\n";
-    cout << "-----------------------------------\n";
+void AddNewUsers()
+{
+    char AddMore = 'Y';
+    do
+    {
+        //system("cls");
+        cout << "Adding New User:\n\n";
 
-    string AccountNumber;
-    cout << "\nPlease enter AccountNumber? ";
-    cin >> AccountNumber;
+        AddNewUser();
+        cout << "\nUser Added Successfully, do you want to add more Users? Y/N? ";
 
-    auto it = mapClients.find(AccountNumber);
-    if (it != mapClients.end()) {
-        PrintClientCard(it->second);
-        char Answer = 'n';
-        cout << "\nAre you sure you want delete this client? y/n ? ";
+
+        cin >> AddMore;
+
+    } while (toupper(AddMore) == 'Y');
+
+}
+
+bool DeleteClientByAccountNumber(string AccountNumber, vector <sClient>& vClients)
+{
+
+
+
+    sClient Client;
+    char Answer = 'n';
+
+    if (FindClientByAccountNumber(AccountNumber, vClients, Client))
+    {
+
+        PrintClientCard(Client);
+
+        cout << "\n\nAre you sure you want delete this client? y/n ? ";
         cin >> Answer;
+        if (Answer == 'y' || Answer == 'Y')
+        {
+            MarkClientForDeleteByAccountNumber(AccountNumber, vClients);
+            SaveCleintsDataToFile(ClientsFileName, vClients);
 
-        if (tolower(Answer) == 'y') {
-            mapClients.erase(it);
-            SaveClientsDataToFile(ClientsFileName, mapClients);
-            cout << "\nClient Deleted Successfully.\n";
+            //Refresh Clients 
+            vClients = LoadCleintsDataFromFile(ClientsFileName);
+
+            cout << "\n\nClient Deleted Successfully.";
+            return true;
         }
-    } else {
-        cout << "\nClient with Account Number (" << AccountNumber << ") is Not Found!\n";
+
     }
+    else
+    {
+        cout << "\nClient with Account Number (" << AccountNumber << ") is Not Found!";
+        return false;
+    }
+
 }
 
-// 4. تحديث بيانات عميل
-void ShowUpdateClientScreen(unordered_map<string, stClient>& mapClients) {
-    cout << "\n-----------------------------------\n";
-    cout << "\tUpdate Client Info Screen\n";
-    cout << "-----------------------------------\n";
+bool DeleteUserByUsername(string Username, vector <stUser>& vUsers)
+{
 
-    string AccountNumber;
-    cout << "\nPlease enter AccountNumber? ";
-    cin >> AccountNumber;
+    if (Username == "Admin")
+    {
+        cout << "\n\nYou cannot Delete This User.";
+        return false;
 
-    auto it = mapClients.find(AccountNumber);
-    if (it != mapClients.end()) {
-        PrintClientCard(it->second);
-        char Answer = 'n';
-        cout << "\nAre you sure you want update this client? y/n ? ";
+    }
+
+    stUser User;
+    char Answer = 'n';
+
+    if (FindUserByUsername(Username, vUsers, User))
+    {
+
+        PrintUserCard(User);
+
+        cout << "\n\nAre you sure you want delete this User? y/n ? ";
         cin >> Answer;
+        if (Answer == 'y' || Answer == 'Y')
+        {
 
-        if (tolower(Answer) == 'y') {
-            stClient& Client = it->second;
-            cout << "\nEnter PinCode? ";
-            getline(cin >> ws, Client.PinCode);
-            cout << "Enter Name? ";
-            getline(cin, Client.Name);
-            cout << "Enter Phone? ";
-            getline(cin, Client.Phone);
-            cout << "Enter AccountBalance? ";
-            cin >> Client.AccountBalance;
+            MarkUserForDeleteByUsername(Username, vUsers);
+            SaveUsersDataToFile(UsersFileName, vUsers);
 
-            SaveClientsDataToFile(ClientsFileName, mapClients);
-            cout << "\nClient Updated Successfully.\n";
+            //Refresh Clients 
+            vUsers = LoadUsersDataFromFile(UsersFileName);
+
+            cout << "\n\nUser Deleted Successfully.";
+            return true;
         }
-    } else {
-        cout << "\nClient with Account Number (" << AccountNumber << ") is Not Found!\n";
+
     }
+    else
+    {
+        cout << "\nUser with Username (" << Username << ") is Not Found!";
+        return false;
+    }
+
 }
 
-// 5. البحث عن عميل
-void ShowFindClientScreen(const unordered_map<string, stClient>& mapClients) {
-    cout << "\n-----------------------------------\n";
-    cout << "\tFind Client Screen\n";
-    cout << "-----------------------------------\n";
+bool UpdateClientByAccountNumber(string AccountNumber, vector <sClient>& vClients)
+{
 
-    string AccountNumber;
-    cout << "\nPlease enter AccountNumber? ";
-    cin >> AccountNumber;
+    sClient Client;
+    char Answer = 'n';
 
-    auto it = mapClients.find(AccountNumber);
-    if (it != mapClients.end()) {
-        PrintClientCard(it->second);
-    } else {
-        cout << "\nClient with Account Number [" << AccountNumber << "] is not found!\n";
+    if (FindClientByAccountNumber(AccountNumber, vClients, Client))
+    {
+
+        PrintClientCard(Client);
+        cout << "\n\nAre you sure you want update this client? y/n ? ";
+        cin >> Answer;
+        if (Answer == 'y' || Answer == 'Y')
+        {
+
+            for (sClient& C : vClients)
+            {
+                if (C.AccountNumber == AccountNumber)
+                {
+                    C = ChangeClientRecord(AccountNumber);
+                    break;
+                }
+
+            }
+
+            SaveCleintsDataToFile(ClientsFileName, vClients);
+
+            cout << "\n\nClient Updated Successfully.";
+            return true;
+        }
+
     }
+    else
+    {
+        cout << "\nClient with Account Number (" << AccountNumber << ") is Not Found!";
+        return false;
+    }
+
 }
 
-// =================== دوال قسم المعاملات (Transactions) ===================
+bool UpdateUserByUsername(string Username, vector <stUser>& vUsers)
+{
 
-// 1. شاشة الإيداع (Deposit)
-void ShowDepositScreen(unordered_map<string, stClient>& mapClients) {
-    cout << "\n-----------------------------------\n";
-    cout << "\tDeposit Screen\n";
-    cout << "-----------------------------------\n";
+    stUser User;
+    char Answer = 'n';
 
-    string AccountNumber;
-    cout << "\nPlease enter AccountNumber? ";
-    cin >> AccountNumber;
+    if (FindUserByUsername(Username, vUsers, User))
+    {
 
-    auto it = mapClients.find(AccountNumber);
-    while (it == mapClients.end()) {
-        cout << "\nClient with Account Number [" << AccountNumber << "] does not exist!\n";
-        cout << "\nPlease enter AccountNumber? ";
-        cin >> AccountNumber;
-        it = mapClients.find(AccountNumber);
+        PrintUserCard(User);
+        cout << "\n\nAre you sure you want update this User? y/n ? ";
+        cin >> Answer;
+        if (Answer == 'y' || Answer == 'Y')
+        {
+
+            for (stUser& U : vUsers)
+            {
+                if (U.UserName == Username)
+                {
+                    U = ChangeUserRecord(Username);
+                    break;
+                }
+
+            }
+
+            SaveUsersDataToFile(UsersFileName, vUsers);
+
+            cout << "\n\nUser Updated Successfully.";
+            return true;
+        }
+
+    }
+    else
+    {
+        cout << "\nUser with Account Number (" << Username << ") is Not Found!";
+        return false;
     }
 
-    PrintClientCard(it->second);
+}
 
-    double Amount = 0.0;
+bool DepositBalanceToClientByAccountNumber(string AccountNumber, double Amount, vector <sClient>& vClients)
+{
+    char Answer = 'n';
+    cout << "\n\nAre you sure you want perfrom this transaction? y/n ? ";
+    cin >> Answer;
+    if (Answer == 'y' || Answer == 'Y')
+    {
+
+        for (sClient& C : vClients)
+        {
+            if (C.AccountNumber == AccountNumber)
+            {
+                C.AccountBalance += Amount;
+                SaveCleintsDataToFile(ClientsFileName, vClients);
+                cout << "\n\nDone Successfully. New balance is: " << C.AccountBalance;
+
+                return true;
+            }
+
+        }
+
+
+        return false;
+    }
+
+}
+
+string ReadClientAccountNumber()
+{
+    string AccountNumber = "";
+
+    cout << "\nPlease enter AccountNumber? ";
+    cin >> AccountNumber;
+    return AccountNumber;
+
+}
+
+string ReadUserName()
+{
+    string Username = "";
+
+    cout << "\nPlease enter Username? ";
+    cin >> Username;
+    return Username;
+
+}
+
+void ShowListUsersScreen()
+{
+
+    ShowAllUsersScreen();
+
+}
+
+void ShowAddNewUserScreen()
+{
+    cout << "\n-----------------------------------\n";
+    cout << "\tAdd New User Screen";
+    cout << "\n-----------------------------------\n";
+
+    AddNewUsers();
+
+
+}
+
+void ShowDeleteUserScreen()
+{
+    cout << "\n-----------------------------------\n";
+    cout << "\tDelete Users Screen";
+    cout << "\n-----------------------------------\n";
+
+    vector <stUser> vUsers = LoadUsersDataFromFile(UsersFileName);
+
+    string Username = ReadUserName();
+    DeleteUserByUsername(Username, vUsers);
+
+}
+
+void ShowUpdateUserScreen()
+{
+    cout << "\n-----------------------------------\n";
+    cout << "\tUpdate Users Screen";
+    cout << "\n-----------------------------------\n";
+
+    vector <stUser> vUsers = LoadUsersDataFromFile(UsersFileName);
+    string Username = ReadUserName();
+
+    UpdateUserByUsername(Username, vUsers);
+}
+
+void ShowDeleteClientScreen()
+{
+
+
+    if (!CheckAccessPermission(enMainMenuePermissions::pDeleteClient))
+    {
+        ShowAccessDeniedMessage();
+        return;
+    }
+
+    cout << "\n-----------------------------------\n";
+    cout << "\tDelete Client Screen";
+    cout << "\n-----------------------------------\n";
+    vector <sClient> vClients = LoadCleintsDataFromFile(ClientsFileName);
+    string AccountNumber = ReadClientAccountNumber();
+    DeleteClientByAccountNumber(AccountNumber, vClients);
+
+}
+
+void ShowUpdateClientScreen()
+{
+    if (!CheckAccessPermission(enMainMenuePermissions::pUpdateClients))
+    {
+        ShowAccessDeniedMessage();
+        return;
+    }
+
+    cout << "\n-----------------------------------\n";
+    cout << "\tUpdate Client Info Screen";
+    cout << "\n-----------------------------------\n";
+
+    vector <sClient> vClients = LoadCleintsDataFromFile(ClientsFileName);
+    string AccountNumber = ReadClientAccountNumber();
+    UpdateClientByAccountNumber(AccountNumber, vClients);
+
+}
+
+void ShowAddNewClientsScreen()
+{
+
+    if (!CheckAccessPermission(enMainMenuePermissions::pUpdateClients))
+    {
+        ShowAccessDeniedMessage();
+        return;
+    }
+
+    cout << "\n-----------------------------------\n";
+    cout << "\tAdd New Clients Screen";
+    cout << "\n-----------------------------------\n";
+
+    AddNewClients();
+
+}
+
+void ShowFindClientScreen()
+{
+
+
+    if (!CheckAccessPermission(enMainMenuePermissions::pFindClient))
+    {
+        ShowAccessDeniedMessage();
+        return;
+    }
+
+    cout << "\n-----------------------------------\n";
+    cout << "\tFind Client Screen";
+    cout << "\n-----------------------------------\n";
+
+    vector <sClient> vClients = LoadCleintsDataFromFile(ClientsFileName);
+    sClient Client;
+    string AccountNumber = ReadClientAccountNumber();
+    if (FindClientByAccountNumber(AccountNumber, vClients, Client))
+        PrintClientCard(Client);
+    else
+        cout << "\nClient with Account Number[" << AccountNumber << "] is not found!";
+
+}
+
+void ShowFindUserScreen()
+{
+    cout << "\n-----------------------------------\n";
+    cout << "\tFind User Screen";
+    cout << "\n-----------------------------------\n";
+
+    vector <stUser> vUsers = LoadUsersDataFromFile(UsersFileName);
+    stUser User;
+    string Username = ReadUserName();
+    if (FindUserByUsername(Username, vUsers, User))
+        PrintUserCard(User);
+    else
+        cout << "\nUser with Username [" << Username << "] is not found!";
+
+}
+
+void ShowEndScreen()
+{
+    cout << "\n-----------------------------------\n";
+    cout << "\tProgram Ends :-)";
+    cout << "\n-----------------------------------\n";
+
+}
+
+void ShowDepositScreen()
+{
+    cout << "\n-----------------------------------\n";
+    cout << "\tDeposit Screen";
+    cout << "\n-----------------------------------\n";
+
+
+    sClient Client;
+
+    vector <sClient> vClients = LoadCleintsDataFromFile(ClientsFileName);
+    string AccountNumber = ReadClientAccountNumber();
+
+
+    while (!FindClientByAccountNumber(AccountNumber, vClients, Client))
+    {
+        cout << "\nClient with [" << AccountNumber << "] does not exist.\n";
+        AccountNumber = ReadClientAccountNumber();
+    }
+
+
+    PrintClientCard(Client);
+
+    double Amount = 0;
     cout << "\nPlease enter deposit amount? ";
     cin >> Amount;
 
-    char Answer = 'n';
-    cout << "\nAre you sure you want perform this transaction? y/n? ";
-    cin >> Answer;
+    DepositBalanceToClientByAccountNumber(AccountNumber, Amount, vClients);
 
-    if (tolower(Answer) == 'y') {
-        it->second.AccountBalance += Amount;
-        SaveClientsDataToFile(ClientsFileName, mapClients);
-        cout << "\nAmount Deposited Successfully. New Balance is: " << it->second.AccountBalance << "\n";
-    }
 }
 
-// 2. شاشة السحب (Withdraw)
-void ShowWithdrawScreen(unordered_map<string, stClient>& mapClients) {
+void ShowWithDrawScreen()
+{
     cout << "\n-----------------------------------\n";
-    cout << "\tWithdraw Screen\n";
-    cout << "-----------------------------------\n";
+    cout << "\tWithdraw Screen";
+    cout << "\n-----------------------------------\n";
 
-    string AccountNumber;
-    cout << "\nPlease enter AccountNumber? ";
-    cin >> AccountNumber;
+    sClient Client;
 
-    auto it = mapClients.find(AccountNumber);
-    while (it == mapClients.end()) {
-        cout << "\nClient with Account Number [" << AccountNumber << "] does not exist!\n";
-        cout << "\nPlease enter AccountNumber? ";
-        cin >> AccountNumber;
-        it = mapClients.find(AccountNumber);
+    vector <sClient> vClients = LoadCleintsDataFromFile(ClientsFileName);
+    string AccountNumber = ReadClientAccountNumber();
+
+
+    while (!FindClientByAccountNumber(AccountNumber, vClients, Client))
+    {
+        cout << "\nClient with [" << AccountNumber << "] does not exist.\n";
+        AccountNumber = ReadClientAccountNumber();
     }
 
-    PrintClientCard(it->second);
+    PrintClientCard(Client);
 
-    double Amount = 0.0;
+    double Amount = 0;
     cout << "\nPlease enter withdraw amount? ";
     cin >> Amount;
 
-    while (Amount > it->second.AccountBalance) {
-        cout << "\nAmount Exceeds the balance, you can withdraw up to : " << it->second.AccountBalance << "\n";
+    //Validate that the amount does not exceeds the balance
+    while (Amount > Client.AccountBalance)
+    {
+        cout << "\nAmount Exceeds the balance, you can withdraw up to : " << Client.AccountBalance << endl;
         cout << "Please enter another amount? ";
         cin >> Amount;
     }
 
-    char Answer = 'n';
-    cout << "\nAre you sure you want perform this transaction? y/n? ";
-    cin >> Answer;
+    DepositBalanceToClientByAccountNumber(AccountNumber, Amount * -1, vClients);
 
-    if (tolower(Answer) == 'y') {
-        it->second.AccountBalance -= Amount;
-        SaveClientsDataToFile(ClientsFileName, mapClients);
-        cout << "\nAmount Withdrawn Successfully. New Balance is: " << it->second.AccountBalance << "\n";
-    }
 }
 
-// 3. شاشة إجمالي الأرصدة (Total Balances)
-void ShowTotalBalancesScreen(const unordered_map<string, stClient>& mapClients) {
-    cout << "\n\t\t\t\tBalances List (" << mapClients.size() << ") Client(s).";
-    cout << "\n_____________________________________________________________________________________________\n\n";
-    cout << "| " << left << setw(15) << "Account Number"
-         << "| " << left << setw(30) << "Client Name"
-         << "| " << left << setw(15) << "Balance";
-    cout << "\n_____________________________________________________________________________________________\n\n";
+void ShowTotalBalancesScreen()
+{
 
-    double TotalBalances = 0;
+    ShowTotalBalances();
 
-    if (mapClients.empty()) {
-        cout << "\t\t\tNo Clients Available In the System!\n";
-    } else {
-        for (const auto& pair : mapClients) {
-            cout << "| " << setw(15) << left << pair.second.AccountNumber
-                 << "| " << setw(30) << left << pair.second.Name
-                 << "| " << setw(15) << left << pair.second.AccountBalance << "\n";
-            TotalBalances += pair.second.AccountBalance;
-        }
-    }
-    cout << "_____________________________________________________________________________________________\n";
-    cout << "\t\t\t\t Total Balances = " << TotalBalances << "\n";
 }
 
-// دالة الرجوع لقائمة المعاملات
-void GoBackToTransactionsMenu(unordered_map<string, stClient>& mapClients) {
-    cout << "\n\nPress any key to go back to Transactions Menu...";
+bool CheckAccessPermission(enMainMenuePermissions Permission)
+{
+    if (CurrentUser.Permissions == enMainMenuePermissions::eAll)
+        return true;
+
+    if ((Permission & CurrentUser.Permissions) == Permission)
+        return true;
+    else
+        return false;
+
+}
+
+void GoBackToMainMenue()
+{
+    cout << "\n\nPress any key to go back to Main Menue...";
     system("pause>0");
-    ShowTransactionsMenu(mapClients);
+    ShowMainMenue();
 }
 
-// معالجة خيارات قائمة المعاملات
-void PerformTransactionsMenuOption(enTransactionsMenuOptions TransactionOption, unordered_map<string, stClient>& mapClients) {
-    switch (TransactionOption) {
-    case enTransactionsMenuOptions::eDeposit:
+void GoBackToTransactionsMenue()
+{
+    cout << "\n\nPress any key to go back to Transactions Menue...";
+    system("pause>0");
+    ShowTransactionsMenue();
+
+}
+
+void GoBackToManageUsersMenue()
+{
+    cout << "\n\nPress any key to go back to Transactions Menue...";
+    system("pause>0");
+    ShowManageUsersMenue();
+
+}
+
+short ReadTransactionsMenueOption()
+{
+    cout << "Choose what do you want to do? [1 to 4]? ";
+    short Choice = 0;
+    cin >> Choice;
+
+    return Choice;
+}
+
+void PerfromTranactionsMenueOption(enTransactionsMenueOptions TransactionMenueOption)
+{
+    switch (TransactionMenueOption)
+    {
+    case enTransactionsMenueOptions::eDeposit:
+    {
         system("cls");
-        ShowDepositScreen(mapClients);
-        GoBackToTransactionsMenu(mapClients);
-        break;
-    case enTransactionsMenuOptions::eWithdraw:
-        system("cls");
-        ShowWithdrawScreen(mapClients);
-        GoBackToTransactionsMenu(mapClients);
-        break;
-    case enTransactionsMenuOptions::eShowTotalBalances:
-        system("cls");
-        ShowTotalBalancesScreen(mapClients);
-        GoBackToTransactionsMenu(mapClients);
-        break;
-    case enTransactionsMenuOptions::eShowMainMenu:
-        ShowMainMenu(mapClients);
+        ShowDepositScreen();
+        GoBackToTransactionsMenue();
         break;
     }
+
+    case enTransactionsMenueOptions::eWithdraw:
+    {
+        system("cls");
+        ShowWithDrawScreen();
+        GoBackToTransactionsMenue();
+        break;
+    }
+
+
+    case enTransactionsMenueOptions::eShowTotalBalance:
+    {
+        system("cls");
+        ShowTotalBalancesScreen();
+        GoBackToTransactionsMenue();
+        break;
+    }
+
+
+    case enTransactionsMenueOptions::eShowMainMenue:
+    {
+
+        ShowMainMenue();
+
+    }
+    }
+
 }
 
-// قراءة خيار المعاملات
-enTransactionsMenuOptions ReadTransactionsMenuOption() {
-    short Choice = 0;
-    cout << "Choose what do you want to do? [1 to 4]? ";
-    cin >> Choice;
-    return (enTransactionsMenuOptions)Choice;
-}
+void ShowTransactionsMenue()
+{
 
-// عرض قائمة المعاملات
-void ShowTransactionsMenu(unordered_map<string, stClient>& mapClients) {
+    if (!CheckAccessPermission(enMainMenuePermissions::pTranactions))
+    {
+        ShowAccessDeniedMessage();
+        GoBackToMainMenue();
+        return;
+    }
+
     system("cls");
     cout << "===========================================\n";
-    cout << "\t\tTransactions Menu Screen\n";
+    cout << "\t\tTransactions Menue Screen\n";
     cout << "===========================================\n";
     cout << "\t[1] Deposit.\n";
     cout << "\t[2] Withdraw.\n";
     cout << "\t[3] Total Balances.\n";
-    cout << "\t[4] Main Menu.\n";
+    cout << "\t[4] Main Menue.\n";
     cout << "===========================================\n";
-    
-    PerformTransactionsMenuOption(ReadTransactionsMenuOption(), mapClients);
+    PerfromTranactionsMenueOption((enTransactionsMenueOptions)ReadTransactionsMenueOption());
 }
 
-// =================== القائمة الرئيسية ===================
+short ReadMainMenueOption()
+{
+    cout << "Choose what do you want to do? [1 to 8]? ";
+    short Choice = 0;
+    cin >> Choice;
 
-void ShowEndScreen() {
-    cout << "\n-----------------------------------\n";
-    cout << "\tProgram Ends :-)\n";
-    cout << "\n-----------------------------------\n";
+    return Choice;
 }
 
-void GoBackToMainMenu(unordered_map<string, stClient>& mapClients) {
-    cout << "\n\nPress any key to go back to Main Menu...";
-    system("pause>0");
-    ShowMainMenu(mapClients);
-}
-
-// معالجة خيارات القائمة الرئيسية
-void PerformMainMenuOption(enMainMenuOptions MainMenuOption, unordered_map<string, stClient>& mapClients) {
-    switch (MainMenuOption) {
-    case enMainMenuOptions::eListClients:
+void PerfromManageUsersMenueOption(enManageUsersMenueOptions ManageUsersMenueOption)
+{
+    switch (ManageUsersMenueOption)
+    {
+    case enManageUsersMenueOptions::eListUsers:
+    {
         system("cls");
-        ShowAllClientsScreen(mapClients);
-        GoBackToMainMenu(mapClients);
-        break;
-    case enMainMenuOptions::eAddNewClient:
-        system("cls");
-        ShowAddNewClientsScreen(mapClients);
-        GoBackToMainMenu(mapClients);
-        break;
-    case enMainMenuOptions::eDeleteClient:
-        system("cls");
-        ShowDeleteClientScreen(mapClients);
-        GoBackToMainMenu(mapClients);
-        break;
-    case enMainMenuOptions::eUpdateClient:
-        system("cls");
-        ShowUpdateClientScreen(mapClients);
-        GoBackToMainMenu(mapClients);
-        break;
-    case enMainMenuOptions::eFindClient:
-        system("cls");
-        ShowFindClientScreen(mapClients);
-        GoBackToMainMenu(mapClients);
-        break;
-    case enMainMenuOptions::eTransactions:
-        system("cls");
-        ShowTransactionsMenu(mapClients);
-        break;
-    case enMainMenuOptions::eExit:
-        system("cls");
-        ShowEndScreen();
-        break;
-    default:
-        cout << "\nInvalid Choice! Please enter a number between 1 and 7.\n";
-        GoBackToMainMenu(mapClients);
+        ShowListUsersScreen();
+        GoBackToManageUsersMenue();
         break;
     }
+
+    case enManageUsersMenueOptions::eAddNewUser:
+    {
+        system("cls");
+        ShowAddNewUserScreen();
+        GoBackToManageUsersMenue();
+        break;
+    }
+
+    case enManageUsersMenueOptions::eDeleteUser:
+    {
+        system("cls");
+        ShowDeleteUserScreen();
+        GoBackToManageUsersMenue();
+        break;
+    }
+
+    case enManageUsersMenueOptions::eUpdateUser:
+    {
+        system("cls");
+        ShowUpdateUserScreen();
+        GoBackToManageUsersMenue();
+        break;
+    }
+
+    case enManageUsersMenueOptions::eFindUser:
+    {
+        system("cls");
+
+        ShowFindUserScreen();
+        GoBackToManageUsersMenue();
+        break;
+    }
+
+    case enManageUsersMenueOptions::eMainMenue:
+    {
+        ShowMainMenue();
+    }
+    }
+
 }
 
-enMainMenuOptions ReadMainMenuOption() {
+short ReadManageUsersMenueOption()
+{
+    cout << "Choose what do you want to do? [1 to 6]? ";
     short Choice = 0;
-    cout << "Choose what do you want to do? [1 to 7]? ";
     cin >> Choice;
-    return (enMainMenuOptions)Choice;
+
+    return Choice;
 }
 
-void ShowMainMenu(unordered_map<string, stClient>& mapClients) {
+void ShowManageUsersMenue()
+{
+
+    if (!CheckAccessPermission(enMainMenuePermissions::pManageUsers))
+    {
+        ShowAccessDeniedMessage();
+        GoBackToMainMenue();
+        return;
+    }
+
     system("cls");
     cout << "===========================================\n";
-    cout << "\t\tMain Menu Screen\n";
+    cout << "\t\tManage Users Menue Screen\n";
+    cout << "===========================================\n";
+    cout << "\t[1] List Users.\n";
+    cout << "\t[2] Add New User.\n";
+    cout << "\t[3] Delete User.\n";
+    cout << "\t[4] Update User.\n";
+    cout << "\t[5] Find User.\n";
+    cout << "\t[6] Main Menue.\n";
+    cout << "===========================================\n";
+    
+
+    PerfromManageUsersMenueOption((enManageUsersMenueOptions)ReadManageUsersMenueOption());
+}
+
+void PerfromMainMenueOption(enMainMenueOptions MainMenueOption)
+{
+    switch (MainMenueOption)
+    {
+    case enMainMenueOptions::eListClients:
+    {
+        system("cls");
+        ShowAllClientsScreen();
+        GoBackToMainMenue();
+        break;
+    }
+    case enMainMenueOptions::eAddNewClient:
+        system("cls");
+        ShowAddNewClientsScreen();
+        GoBackToMainMenue();
+        break;
+
+    case enMainMenueOptions::eDeleteClient:
+        system("cls");
+        ShowDeleteClientScreen();
+        GoBackToMainMenue();
+        break;
+
+    case enMainMenueOptions::eUpdateClient:
+        system("cls");
+        ShowUpdateClientScreen();
+        GoBackToMainMenue();
+        break;
+
+    case enMainMenueOptions::eFindClient:
+        system("cls");
+        ShowFindClientScreen();
+        GoBackToMainMenue();
+        break;
+
+    case enMainMenueOptions::eShowTransactionsMenue:
+        system("cls");
+        ShowTransactionsMenue();
+        break;
+
+    case enMainMenueOptions::eManageUsers:
+        system("cls");
+        ShowManageUsersMenue();
+        break;
+
+    case enMainMenueOptions::eExit:
+        system("cls");
+        // ShowEndScreen();
+        Login();
+
+        break;
+    }
+
+}
+
+void ShowMainMenue()
+{
+    system("cls");
+    cout << "===========================================\n";
+    cout << "\t\tMain Menue Screen\n";
     cout << "===========================================\n";
     cout << "\t[1] Show Client List.\n";
     cout << "\t[2] Add New Client.\n";
@@ -492,14 +1534,61 @@ void ShowMainMenu(unordered_map<string, stClient>& mapClients) {
     cout << "\t[4] Update Client Info.\n";
     cout << "\t[5] Find Client.\n";
     cout << "\t[6] Transactions.\n";
-    cout << "\t[7] Exit.\n";
+    cout << "\t[7] Manage Users.\n";
+    cout << "\t[8] Logout.\n";
     cout << "===========================================\n";
     
-    PerformMainMenuOption(ReadMainMenuOption(), mapClients);
+
+    PerfromMainMenueOption((enMainMenueOptions)ReadMainMenueOption());
 }
 
-int main() {
-    unordered_map<string, stClient> mapClients = LoadClientsDataFromFile(ClientsFileName);
-    ShowMainMenu(mapClients);
+bool  LoadUserInfo(string Username, string Password)
+{
+
+    if (FindUserByUsernameAndPassword(Username, Password, CurrentUser))
+        return true;
+    else
+        return false;
+
+}
+
+void Login()
+{
+    bool LoginFaild = false;
+
+    string Username, Password;
+    do
+    {
+        system("cls");
+
+        cout << "\n---------------------------------\n";
+        cout << "\tLogin Screen";
+        cout << "\n---------------------------------\n";
+
+        if (LoginFaild)
+        {
+            cout << "Invlaid Username/Password!\n";
+        }
+
+        cout << "Enter Username? ";
+        cin >> Username;
+
+        cout << "Enter Password? ";
+        cin >> Password;
+
+        LoginFaild = !LoadUserInfo(Username, Password);
+
+    } while (LoginFaild);
+
+    ShowMainMenue();
+
+}
+
+int main()
+
+{
+    Login();
+
+    system("pause>0");
     return 0;
 }
